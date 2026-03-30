@@ -1,0 +1,202 @@
+
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  demos     Demo[]
+  accounts  Account[]
+  sessions  Session[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verificationtokens")
+}
+
+model Demo {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  userId      String
+
+  // Demo configuration
+  startUrl    String?
+  targetSelector String?
+  
+  // Relations
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  steps     Step[]
+  brand     Brand?
+  analytics Analytics[]
+
+  @@map("demos")
+}
+
+model Step {
+  id       String @id @default(cuid())
+  demoId   String
+  order    Int
+  title    String
+  content  String
+  
+  // Positioning and styling
+  selector String
+  position StepPosition @default(BOTTOM)
+  
+  // Interactive options
+  isInteractive Boolean @default(false)
+  actionType    ActionType?
+  actionValue   String?
+  
+  // Timing
+  autoAdvance Boolean @default(false)
+  advanceDelay Int?    // milliseconds
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  demo Demo @relation(fields: [demoId], references: [id], onDelete: Cascade)
+
+  @@map("steps")
+}
+
+model Brand {
+  id     String @id @default(cuid())
+  demoId String @unique
+
+  // Colors
+  primaryColor   String @default("#3B82F6")
+  secondaryColor String @default("#1F2937")
+  accentColor    String @default("#10B981")
+  textColor      String @default("#374151")
+  backgroundColor String @default("#FFFFFF")
+
+  // Typography
+  fontFamily String @default("Inter")
+  fontSize   String @default("14px")
+
+  // Logo and branding
+  logoUrl String?
+  logoWidth Int @default(120)
+  logoHeight Int @default(40)
+
+  // Layout
+  tooltipBorderRadius Int @default(8)
+  tooltipShadow Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  demo Demo @relation(fields: [demoId], references: [id], onDelete: Cascade)
+
+  @@map("brands")
+}
+
+model Analytics {
+  id        String   @id @default(cuid())
+  demoId    String
+  sessionId String   // Unique session identifier
+  
+  // Event data
+  eventType EventType
+  stepId    String?
+  data      Json?     // Additional event data
+  
+  // User context
+  userAgent String?
+  ipAddress String?
+  referrer  String?
+  
+  // Timing
+  timestamp DateTime @default(now())
+  duration  Int?     // Event duration in milliseconds
+
+  // Relations
+  demo Demo @relation(fields: [demoId], references: [id], onDelete: Cascade)
+
+  @@index([demoId, eventType])
+  @@index([sessionId])
+  @@map("analytics")
+}
+
+enum StepPosition {
+  TOP
+  BOTTOM
+  LEFT
+  RIGHT
+  CENTER
+}
+
+enum ActionType {
+  CLICK
+  HOVER
+  FORM_FILL
+  NAVIGATE
+  WAIT
+}
+
+enum EventType {
+  DEMO_START
+  DEMO_END
+  STEP_VIEW
+  STEP_COMPLETE
+  INTERACTION
+  EXIT
+}
